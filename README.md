@@ -134,9 +134,9 @@ Copy `.env.example` for local development. Optional provider variables are:
 - `WEATHERBIT_API_KEY`
 - `MET_OFFICE_API_KEY`
 
-The web app reads its public API origin from `VITE_API_BASE_URL`; the local
-example lives at `apps/web/.env.example`. This is a public URL only—never place a
-provider credential in a `VITE_*` variable.
+Local development and production use the public API origin configured in
+`VITE_API_BASE_URL`. See `apps/web/.env.example` for local setup. Keep
+provider credentials out of all `VITE_*` variables.
 
 Shared serverless state accepts either the direct Upstash pair
 `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, or Vercel's native
@@ -180,6 +180,20 @@ The public schema uses WGS84 coordinates, ISO 8601 UTC instants plus an IANA
 location timezone, and canonical metric measurements. Missing values remain
 absent; they are never invented or represented as zero. Provider-specific
 temporal/spatial precision and named AQI scales must be preserved.
+
+## Vercel web previews
+
+Keep Deployment Protection enabled. Signed-in previews send place searches,
+provider lookups and forecasts to `/api/preview` on the preview's own origin.
+The web function reads the public Sun API using its normal caches and quotas.
+It needs no provider secrets or change to the API's production CORS allowlist.
+It returns 404 outside Vercel Preview.
+
+The web project's entry point is `apps/web/api/preview.ts`. The repository-root
+`api/preview.ts` exposes the same function when Factory uploads the whole
+workspace inside the build folder. To verify a new preview, search for London
+and New York, select each, reload and reopen the picker. Recent places are
+local to that preview URL.
 
 ## Production operations
 

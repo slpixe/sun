@@ -7,15 +7,26 @@ import {
   type WeatherResponse,
 } from "@weather/contracts";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ??
-  "http://127.0.0.1:3001";
+function apiUrl(
+  path: "/v1/locations/search" | "/v1/providers" | "/v1/weather",
+) {
+  const base = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (
+    import.meta.env.VITE_VERCEL_ENV === "preview" ||
+    (!base && location.hostname.endsWith(".vercel.app"))
+  ) {
+    const url = new URL("/api/preview", location.origin);
+    url.searchParams.set("route", path);
+    return url;
+  }
+  return new URL(path, base || "http://127.0.0.1:3001");
+}
 
 export async function searchLocations(
   query: string,
   signal?: AbortSignal,
 ): Promise<ResolvedLocation[]> {
-  const url = new URL("/v1/locations/search", API_BASE_URL);
+  const url = apiUrl("/v1/locations/search");
   url.searchParams.set("q", query);
   url.searchParams.set("language", navigator.language.slice(0, 2).toLowerCase());
 
@@ -35,7 +46,7 @@ export async function searchLocations(
 export async function fetchProviders(
   signal?: AbortSignal,
 ): Promise<ProviderDescriptor[]> {
-  const response = await fetch(new URL("/v1/providers", API_BASE_URL), {
+  const response = await fetch(apiUrl("/v1/providers"), {
     headers: { accept: "application/json" },
     ...(signal === undefined ? {} : { signal }),
   });
@@ -52,7 +63,7 @@ export async function fetchWeather(
   includePollen: boolean,
   signal?: AbortSignal,
 ): Promise<WeatherResponse> {
-  const url = new URL("/v1/weather", API_BASE_URL);
+  const url = apiUrl("/v1/weather");
   url.searchParams.set("provider", providerId);
   url.searchParams.set("lat", String(location.coordinates.latitude));
   url.searchParams.set("lon", String(location.coordinates.longitude));

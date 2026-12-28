@@ -16,6 +16,10 @@ place search -> canonical location -> selected provider adapter
 - pnpm workspaces and Turborepo manage the monorepo.
 - React and Vite provide the PWA.
 - Fastify provides the HTTP API.
+- Vercel web previews use a same-origin GET handler for the provider registry,
+  location search and weather. It forwards only each route's supported query
+  fields to `sun-api.slpixe.com`. Browser credentials stay with the preview.
+  Local development and production use the configured API directly.
 - Zod schemas are the runtime and TypeScript source of truth.
 - Weather, air quality, and pollen are separate canonical resources because their coverage, granularity, freshness, and upstream availability differ.
 - The public endpoint returns a convenient bundle with independently optional weather, air-quality, and pollen sections. Adapters may fetch or cache those resources independently when their upstream APIs require it.
