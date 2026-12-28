@@ -189,7 +189,8 @@ button {
   top: calc(100% - 1rem);
   display: grid;
   width: 100%;
-  overflow: hidden;
+  max-height: min(26rem, 50dvh);
+  overflow-y: auto;
   border: 1px solid rgb(143 202 239 / 24%);
   border-radius: 1rem;
   background: #0a1a2a;
@@ -200,8 +201,19 @@ button {
   display: none;
 }
 
+.search-results:has(+ .search-message:not(:empty)) {
+  top: calc(100% + 0.25rem);
+}
+
+.search-results .card-label {
+  margin: 0;
+  padding: 0.8rem 1rem 0.6rem;
+}
+
 .search-results button {
   display: flex;
+  width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -1239,5 +1251,9 @@ button {
     align-items: flex-start;
     flex-direction: column;
     gap: 0.2rem;
+  }
+
+  .search-results small {
+    white-space: normal;
   }
 }

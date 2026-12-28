@@ -32,6 +32,8 @@ Cloudflare dashboard.
 - Installable responsive PWA with a service worker.
 - Debounced place/postcode search with populated places ranked ahead of airports.
 - Browser geolocation and one-click suggested locations.
+- The location picker remembers the last five places selected from search on
+  this device, without saving typed queries.
 - Full-screen provider comparison based on configured adapter capabilities.
 - Current conditions, hourly outlook, and seven-day forecast.
 - Sunrise/sunset, UV, visibility, precipitation probability, wind, AQ, and

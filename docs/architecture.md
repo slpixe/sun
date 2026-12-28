@@ -28,6 +28,9 @@ place search -> canonical location -> selected provider adapter
   temperature results and must not be re-enabled without a new investigation.
 - Plan-dependent combined methods are registered only when configured access is known to support their fields. Tomorrow.io AQ is therefore capability-gated instead of probing a restricted field set on every user request.
 - User-selected locations, providers, preferences, and last-known responses live in IndexedDB.
+- The picker keeps up to five recent search selections in localStorage, or in
+  memory if unavailable. It never stores raw queries or device geolocation in
+  this list, and opening the list does not contact the API.
 - The browser weather cache removes responses after `staleAfter` and retains at
   most the 24 most recently fetched provider/location responses. Preferences and
   the selected location are not subject to that limit.

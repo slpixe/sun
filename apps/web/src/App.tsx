@@ -13,6 +13,7 @@ import {
   saveSelectedLocation,
   saveWeather,
 } from "./location-storage.js";
+import { loadRecentLocations, rememberLocation } from "./recent-locations.js";
 import {
   WeatherPage,
   type ForecastState,
@@ -51,6 +52,7 @@ function deviceLocation(position: GeolocationPosition): ResolvedLocation {
 export function App() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResolvedLocation[]>([]);
+  const [recentLocations, setRecentLocations] = useState(loadRecentLocations);
   const [searchState, setSearchState] = useState<SearchState>("idle");
   const [selected, setSelected] = useState<SavedLocation>();
   const [locationMessage, setLocationMessage] = useState("");
@@ -79,7 +81,7 @@ export function App() {
 
   useEffect(() => {
     void loadSelectedLocation()
-      .then(setSelected)
+      .then((saved) => setSelected((current) => current ?? saved))
       .catch(() => setLocationMessage("Saved location could not be loaded."));
   }, []);
 
@@ -97,25 +99,19 @@ export function App() {
   useEffect(() => {
     const trimmedQuery = query.trim();
 
-    if (trimmedQuery.length < 3) {
-      setResults([]);
-      setSearchState("idle");
-      return undefined;
-    }
+    if (trimmedQuery.length < 3) return undefined;
 
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       setSearchState("loading");
       void searchLocations(trimmedQuery, controller.signal)
         .then((locations) => {
+          if (controller.signal.aborted) return;
           setResults(locations);
           setSearchState("success");
         })
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === "AbortError") {
-            return;
-          }
-          setResults([]);
+        .catch(() => {
+          if (controller.signal.aborted) return;
           setSearchState("error");
         });
     }, 300);
@@ -227,6 +223,17 @@ export function App() {
     };
   }, [providers, providersLoaded, selected]);
 
+  function changeQuery(value: string) {
+    setQuery(value);
+    setResults([]);
+    setSearchState("idle");
+  }
+
+  function selectSearchLocation(location: ResolvedLocation) {
+    setRecentLocations(rememberLocation(location, recentLocations));
+    void selectLocation(location);
+  }
+
   async function selectLocation(location: ResolvedLocation) {
     const savedLocation: SavedLocation = {
       location,
@@ -235,8 +242,7 @@ export function App() {
     };
 
     setSelected(savedLocation);
-    setQuery("");
-    setResults([]);
+    changeQuery("");
     setLocationMessage("");
 
     try {
@@ -285,6 +291,7 @@ export function App() {
     <WeatherPage
       query={query}
       results={results}
+      recentLocations={recentLocations}
       searchState={searchState}
       forecastState={forecastState}
       providers={providers}
@@ -297,8 +304,8 @@ export function App() {
       {...(weather === undefined ? {} : { weather })}
       {...(forecastMessage ? { forecastMessage } : {})}
       {...(providerMessage ? { providerMessage } : {})}
-      onQueryChange={setQuery}
-      onSelectLocation={(location) => void selectLocation(location)}
+      onQueryChange={changeQuery}
+      onSelectLocation={selectSearchLocation}
       onUseCurrentLocation={() => void useCurrentLocation()}
       onSelectProvider={(providerId) => void selectProvider(providerId)}
     />

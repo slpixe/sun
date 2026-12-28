@@ -91,6 +91,7 @@ const QUICK_LOCATIONS = [
 export interface LocationPickerProps {
   query: string;
   results: ResolvedLocation[];
+  recentLocations?: readonly ResolvedLocation[];
   searchState: SearchState;
   message?: string;
   showQuickLocations?: boolean;
@@ -127,9 +128,18 @@ function DeviceLocationIcon() {
   );
 }
 
+function locationLabel(location: ResolvedLocation) {
+  const { displayName, administrativeArea, countryCode } = location;
+  const [name, ...regions] = displayName.split(", ");
+  const parts = new Set([name, administrativeArea, ...regions]);
+  if (regions.length === 0) parts.add(countryCode);
+  return [...parts].filter(Boolean).join(", ");
+}
+
 export function LocationPicker({
   query,
   results,
+  recentLocations = [],
   searchState,
   message,
   showQuickLocations = false,
@@ -139,8 +149,23 @@ export function LocationPicker({
 }: LocationPickerProps) {
   const resultsId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const activeOptionRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(results.length > 0);
   const [activeResultIndex, setActiveResultIndex] = useState(-1);
-  const activeResult = results[activeResultIndex];
+
+  const term = query.trim().toLocaleLowerCase();
+  const recents = recentLocations.filter((location) =>
+    locationLabel(location).toLocaleLowerCase().includes(term),
+  );
+  const seen = new Set(recents.map((location) => location.id));
+  const liveResults = results.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const options = [...recents, ...liveResults];
+  const expanded = open && options.length > 0;
+  const activeResult = expanded ? options[activeResultIndex] : undefined;
 
   useEffect(() => {
     function handleShortcut(event: globalThis.KeyboardEvent) {
@@ -161,17 +186,28 @@ export function LocationPicker({
   }, []);
 
   useEffect(() => {
+    activeOptionRef.current?.scrollIntoView({ block: "nearest" });
+  }, [activeResultIndex]);
+
+  function closeResults() {
+    setOpen(false);
     setActiveResultIndex(-1);
-  }, [query, results]);
+  }
+
+  function choose(location: ResolvedLocation) {
+    closeResults();
+    onSelectLocation(location);
+  }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (results.length === 0) return;
+      if (options.length === 0) return;
       event.preventDefault();
+      setOpen(true);
       setActiveResultIndex((currentIndex) =>
         nextActiveResultIndex(
           currentIndex,
-          results.length,
+          options.length,
           event.key === "ArrowDown" ? 1 : -1,
         ),
       );
@@ -180,14 +216,53 @@ export function LocationPicker({
 
     if (event.key === "Enter" && activeResult !== undefined) {
       event.preventDefault();
-      onSelectLocation(activeResult);
+      choose(activeResult);
       return;
     }
 
-    if (event.key === "Escape" && activeResultIndex >= 0) {
+    if (event.key === "Escape" && open) {
       event.preventDefault();
-      setActiveResultIndex(-1);
+      closeResults();
+      onQueryChange("");
     }
+  }
+
+  function renderGroup(label: string, locations: ResolvedLocation[], offset = 0) {
+    if (!expanded || locations.length === 0) return null;
+    return (
+      <div role="group" aria-label={label}>
+        {recents.length > 0 && (
+          <p className="card-label" aria-hidden="true">
+            {label}
+          </p>
+        )}
+        {locations.map((location, index) => {
+          const optionIndex = offset + index;
+          const active = activeResultIndex === optionIndex;
+          return (
+            <button
+              key={location.id}
+              ref={active ? activeOptionRef : null}
+              id={`${resultsId}-option-${optionIndex}`}
+              type="button"
+              role="option"
+              tabIndex={-1}
+              aria-selected={active}
+              onMouseMove={() => setActiveResultIndex(optionIndex)}
+              onClick={() => {
+                choose(location);
+                searchInputRef.current?.blur();
+              }}
+            >
+              <span>{locationLabel(location)}</span>
+              <small>
+                {LOCATION_KIND_LABEL[location.kind]} · {location.timezone}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
@@ -217,11 +292,15 @@ export function LocationPicker({
           aria-autocomplete="list"
           aria-keyshortcuts="/"
           aria-controls={resultsId}
-          aria-expanded={results.length > 0}
+          aria-expanded={expanded}
           {...(activeResult === undefined
             ? {}
             : { "aria-activedescendant": `${resultsId}-option-${activeResultIndex}` })}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={closeResults}
           onChange={(event) => {
+            setOpen(true);
             setActiveResultIndex(-1);
             onQueryChange(event.target.value);
           }}
@@ -237,31 +316,25 @@ export function LocationPicker({
           <DeviceLocationIcon />
         </button>
       </div>
-      <div id={resultsId} className="search-results" role="listbox">
-        {results.map((location, index) => (
-          <button
-            key={location.id}
-            id={`${resultsId}-option-${index}`}
-            type="button"
-            role="option"
-            aria-selected={activeResultIndex === index}
-            onMouseEnter={() => setActiveResultIndex(index)}
-            onClick={() => onSelectLocation(location)}
-          >
-            <span>{location.displayName}</span>
-            <small>
-              {LOCATION_KIND_LABEL[location.kind]} · {location.timezone}
-            </small>
-          </button>
-        ))}
+      <div
+        id={resultsId}
+        className="search-results"
+        role="listbox"
+        aria-label="Places"
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        {renderGroup("Recent locations", recents)}
+        {renderGroup("Search results", liveResults, recents.length)}
       </div>
       <div className="search-message" aria-live="polite">
-        {searchState === "loading" && "Searching…"}
-        {searchState === "success" && results.length === 0 && "No places found."}
-        {searchState === "error" && "Location search is temporarily unavailable."}
+        {open && searchState === "loading" && "Searching…"}
+        {open && searchState === "success" && options.length === 0 &&
+          "No places found."}
+        {open && searchState === "error" &&
+          "Location search is temporarily unavailable."}
         {message}
       </div>
-      {showQuickLocations && query.trim().length === 0 && (
+      {showQuickLocations && !expanded && term.length === 0 && (
         <div className="quick-locations" aria-label="Suggested locations">
           <p>Popular places</p>
           <div>
@@ -345,6 +418,7 @@ export function ForecastLoading() {
 export interface WeatherPageProps {
   query: string;
   results: ResolvedLocation[];
+  recentLocations?: readonly ResolvedLocation[];
   searchState: SearchState;
   selected?: SavedLocation;
   locationMessage?: string;
@@ -364,6 +438,7 @@ export interface WeatherPageProps {
 export function WeatherPage({
   query,
   results,
+  recentLocations = [],
   searchState,
   selected,
   locationMessage,
@@ -389,6 +464,7 @@ export function WeatherPage({
           <LocationPicker
             query={query}
             results={results}
+            recentLocations={recentLocations}
             searchState={searchState}
             showQuickLocations={selected === undefined}
             {...(locationMessage === undefined ? {} : { message: locationMessage })}

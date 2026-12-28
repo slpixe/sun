@@ -1,7 +1,11 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { mockLocation, mockSearchResults } from "./stories/fixtures.js";
 import {
   isLocationSearchShortcut,
+  LocationPicker,
   nextActiveResultIndex,
 } from "./WeatherPage.js";
 
@@ -37,5 +41,50 @@ describe("isLocationSearchShortcut", () => {
     expect(
       isLocationSearchShortcut({ key: "/", defaultPrevented: true }),
     ).toBe(false);
+  });
+});
+
+describe("LocationPicker", () => {
+  const callbacks = {
+    onQueryChange: () => undefined,
+    onSelectLocation: () => undefined,
+    onUseCurrentLocation: () => undefined,
+  };
+
+  it("keeps popular places and a collapsed combobox on a first visit", () => {
+    const html = renderToStaticMarkup(
+      createElement(LocationPicker, {
+        ...callbacks,
+        query: "",
+        results: [],
+        searchState: "idle",
+        showQuickLocations: true,
+      }),
+    );
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Popular places");
+    expect(html).not.toContain("Recent locations");
+  });
+
+  it("groups matching recents above unique live results and distinguishes namesakes", () => {
+    const html = renderToStaticMarkup(
+      createElement(LocationPicker, {
+        ...callbacks,
+        query: " LON ",
+        recentLocations: [
+          { ...mockLocation, id: "other", displayName: "Paris, France" },
+          { ...mockLocation, displayName: "London" },
+        ],
+        results: mockSearchResults,
+        searchState: "success",
+      }),
+    );
+    expect(html).toContain('role="group" aria-label="Recent locations"');
+    expect(html).not.toContain("Paris");
+    expect(html).toContain("London, England, GB");
+    expect(html.indexOf("London, England, GB")).toBeLessThan(
+      html.indexOf("London, Ontario, Canada"),
+    );
+    expect(html.match(/role="option"/g)).toHaveLength(mockSearchResults.length);
   });
 });
