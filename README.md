@@ -76,13 +76,19 @@ pnpm dev
 The default local URLs are `http://localhost:3000` for the PWA and
 `http://localhost:3001` for the API.
 
-Run the repository checks with:
+Run the repository checks locally with:
 
 ```sh
-pnpm test
 pnpm typecheck
+pnpm test
 pnpm build
 ```
+
+GitHub Actions runs [Sun CI](.github/workflows/sun-ci.yml) on pull requests
+into `main` and on each push to `main`. It installs dependencies with
+`pnpm install --frozen-lockfile` and runs these checks across the workspace.
+No provider keys or deployment credentials are needed. Preview and production
+deployments are separate approvals in Factory.
 
 Develop the web UI in isolation with Storybook. Its stories use validated mock
 contract data and cover individual controls, forecast blocks, the combined
